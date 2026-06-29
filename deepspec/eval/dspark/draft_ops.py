@@ -18,21 +18,21 @@ DSparkModel = Qwen3DSparkModel | Gemma4DSparkModel
 class DSparkDraftProposal(DraftProposal):
     confidence_logits: torch.Tensor | None = None
 
-
+# dspark 前向传播 block
 def forward_dspark_draft_block(
     model: DSparkModel,
     *,
-    draft_input_ids: torch.Tensor,
-    position_ids: torch.Tensor,
-    past_key_values_draft: DynamicCache,
-    target_hidden_states: torch.Tensor,
+    draft_input_ids: torch.Tensor, # 当前块已知的参数 也就是noisy token [已知token，mask， mask， ...]
+    position_ids: torch.Tensor, # 位置编码
+    past_key_values_draft: DynamicCache, # kv
+    target_hidden_states: torch.Tensor, # 隐藏层维度
     start: int,
     block_size: int,
 ) -> torch.Tensor:
     draft_position_ids = position_ids[
         :, past_key_values_draft.get_seq_length() : start + block_size
-    ]
-    block_hidden = model._forward_backbone(
+    ] # 已经缓存的不需要算 从还没缓存的开始
+    block_hidden = model._forward_backbone( # 调用backbone 也就是dflash
         target_hidden_states=target_hidden_states,
         noise_embedding=model.embed_tokens(draft_input_ids),
         position_ids=draft_position_ids,

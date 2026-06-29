@@ -306,7 +306,7 @@ class Qwen3DSparkModel(Qwen3PreTrainedModel):
             features = torch.cat([hidden_states, prev_embeddings], dim=-1)
             return self.confidence_head(features).float()
         return self.confidence_head(hidden_states).float()
-
+    # 是一个分发器
     def sample_draft_tokens(
         self,
         base_logits: torch.Tensor,
@@ -316,7 +316,7 @@ class Qwen3DSparkModel(Qwen3PreTrainedModel):
         hidden_states: Optional[torch.Tensor] = None,
     ) -> tuple[torch.Tensor, torch.Tensor]:
         batch_size, proposal_len = base_logits.shape[:2]
-        if proposal_len == 0:
+        if proposal_len == 0: # 模块为空，直接返回空
             empty_tokens = torch.empty(
                 batch_size,
                 0,
@@ -324,9 +324,9 @@ class Qwen3DSparkModel(Qwen3PreTrainedModel):
                 device=base_logits.device,
             )
             return empty_tokens, base_logits
-        if self.markov_head is None:
+        if self.markov_head is None: # 如果没有 markov头就采取简单采样
             return sample_tokens(base_logits, temperature), base_logits
-        return self.markov_head.sample_block_tokens(
+        return self.markov_head.sample_block_tokens( # 否则使用 markov_head
             base_logits,
             first_prev_token_ids=first_prev_token_ids,
             hidden_states=hidden_states,
@@ -420,7 +420,7 @@ class Qwen3DSparkModel(Qwen3PreTrainedModel):
             block_size=self.block_size,
             device=device,
         )
-        output_hidden = self._forward_backbone(
+        output_hidden = self._forward_backbone( # 主干得到hidden
             position_ids=full_position_ids,
             noise_embedding=noise_embedding,
             target_hidden_states=target_hidden_states,
@@ -428,7 +428,7 @@ class Qwen3DSparkModel(Qwen3PreTrainedModel):
         )
 
         num_blocks = anchor_positions.size(1)
-        output_hidden_4d = output_hidden.reshape(bsz, num_blocks, self.block_size, -1)
+        output_hidden_4d = output_hidden.reshape(bsz, num_blocks, self.block_size, -1) # 重排成块结构
 
         label_offsets = torch.arange(1, self.block_size + 1, device=device).view(
             1, 1, -1
@@ -486,7 +486,7 @@ class Qwen3DSparkModel(Qwen3PreTrainedModel):
             self.block_size,
             -1,
         )
-        if self.markov_head is not None:
+        if self.markov_head is not None: # markov 头
             draft_logits = self.markov_head.apply_block_logits(
                 draft_logits,
                 token_ids=prev_token_ids,
@@ -504,7 +504,7 @@ class Qwen3DSparkModel(Qwen3PreTrainedModel):
 
         confidence_pred = None
         if self.confidence_head is not None:
-            if self.confidence_head_with_markov:
+            if self.confidence_head_with_markov: # 如果有markov的话 把markov embedding也加进去
                 prev_embeddings = self.markov_head.get_prev_embeddings(prev_token_ids).to(
                     dtype=output_hidden_4d.dtype
                 )
@@ -514,7 +514,7 @@ class Qwen3DSparkModel(Qwen3PreTrainedModel):
                 )
                 confidence_pred = self.confidence_head(confidence_features).float()
             else:
-                confidence_pred = self.confidence_head(output_hidden_4d).float()
+                confidence_pred = self.confidence_head(output_hidden_4d).float() # 如果没有的话就只给output
 
         return DSparkForwardOutput(
             draft_logits=draft_logits,

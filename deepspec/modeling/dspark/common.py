@@ -43,7 +43,7 @@ class DSparkForwardOutput:
 class AcceptRatePredictor(nn.Module):
     def __init__(self, input_dim: int):
         super().__init__()
-        self.proj = nn.Linear(int(input_dim), 1)
+        self.proj = nn.Linear(int(input_dim), 1) # 一个线性层 输出1维
 
     def forward(self, features):
         return self.proj(features).squeeze(-1)
